@@ -4,6 +4,7 @@
 - `Creed.exe` is no longer modified or distributed: an open-source `dinput.dll` proxy (`src/creedfix`) applies all v1.5 fixes in memory at start-up, after checking that the executable is the original v1.6 build 160, and logs to `creedfix.log`.
 - dinput.dll is built from source by the release workflow.
 - Loading a save right after starting the game no longer makes nearby corpses explode (it could kill the player or crash the game).
+- Videos (intro, attract, endings): the desktop no longer shows at the sides; the margins are black.
 - No-CD folders resolved next to `Creed.exe` (absolute path), independent of the working folder.
 - Uncensored speech by default (`UncensoredSpeech` in the new `creedfix.ini`).
 - Optional developer cheat keys F4–F12 (new *Cheat Keys* checkbox in Configuration, off by default).

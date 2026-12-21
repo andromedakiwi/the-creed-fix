@@ -257,6 +257,115 @@ INT_PTR CALLBACK config_dlgproc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return r;
 }
 
+/* Black backdrop for the videos. The game's DirectShow player (0x0040B7A0:
+ * startup, attract and the three endings) leaves full screen first, and the
+ * "full screen" video window only gets the width that the picture's 4:3 shape
+ * needs, so the desktop and the taskbar stayed visible at the sides. A black
+ * window covering the monitor is kept directly behind the video window. */
+static HWND g_backdrop;
+static int  g_video_active;      /* the game has been the foreground app during this video */
+static int  g_video_found;
+
+static LRESULT CALLBACK backdrop_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;    /* a click must not raise it over the video */
+    case WM_SETCURSOR:     SetCursor(NULL); return TRUE;
+    case WM_CLOSE:         return 0;
+    }
+    return DefWindowProcA(w, msg, wp, lp);
+}
+
+static void monitor_rect(HWND w, RECT *r)
+{
+    MONITORINFO mi = { .cbSize = sizeof mi };
+    if (GetMonitorInfoA(MonitorFromWindow(w, MONITOR_DEFAULTTOPRIMARY), &mi)) *r = mi.rcMonitor;
+    else SetRect(r, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+}
+
+void __cdecl backdrop_show(void)
+{
+    HINSTANCE inst = GetModuleHandleA(NULL);
+    WNDCLASSA wc = { .lpfnWndProc = backdrop_proc, .hInstance = inst,
+                     .hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH),
+                     .lpszClassName = "CreedFixBackdrop" };
+    RECT r;
+
+    if (g_backdrop) return;
+    g_video_active = g_video_found = 0;
+    RegisterClassA(&wc);        /* fails harmlessly from the second video on */
+    monitor_rect(*(HWND *)0x4F69EC, &r);
+    g_backdrop = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                 wc.lpszClassName, "", WS_POPUP,
+                                 r.left, r.top, r.right - r.left, r.bottom - r.top,
+                                 NULL, NULL, inst, NULL);
+    if (!g_backdrop) { log_line("ERROR: video backdrop (%lu)", GetLastError()); return; }
+    ShowWindow(g_backdrop, SW_SHOWNOACTIVATE);
+    UpdateWindow(g_backdrop);
+}
+
+/* The video window: the largest visible top-level window of this process that
+ * is neither the game window nor the backdrop. */
+static BOOL CALLBACK find_video(HWND w, LPARAM out)
+{
+    DWORD pid;
+    RECT r, best;
+    GetWindowThreadProcessId(w, &pid);
+    if (pid != GetCurrentProcessId() || w == g_backdrop || w == *(HWND *)0x4F69EC ||
+        !IsWindowVisible(w) || !GetWindowRect(w, &r) || IsRectEmpty(&r)) return TRUE;
+    if (!*(HWND *)out || !GetWindowRect(*(HWND *)out, &best) ||
+        (r.right - r.left) * (r.bottom - r.top) >
+        (best.right - best.left) * (best.bottom - best.top)) *(HWND *)out = w;
+    return TRUE;
+}
+
+/* Called from the player's wait loop (at least every 300 ms). */
+void __cdecl backdrop_tick(void)
+{
+    MSG m;
+    RECT r;
+    DWORD pid = 0;
+    HWND video = NULL, fg = GetForegroundWindow();
+
+    if (!g_backdrop) return;
+    while (PeekMessageA(&m, g_backdrop, 0, 0, PM_REMOVE)) DispatchMessageA(&m);
+
+    /* After Alt+Tab do not cover the other programs. */
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (pid == GetCurrentProcessId()) g_video_active = 1;
+    else if (pid && g_video_active) {
+        ShowWindow(g_backdrop, SW_HIDE);
+        return;
+    }
+
+    EnumWindows(find_video, (LPARAM)&video);
+    if (!video) return;
+    monitor_rect(video, &r);
+    if (!g_video_found || !IsWindowVisible(g_backdrop) ||
+        !(GetWindowLongA(video, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+        /* first time, or back from another program: backdrop up, video over it */
+        SetWindowPos(g_backdrop, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowPos(video, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    SetWindowPos(g_backdrop, video, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                 SWP_NOACTIVATE);
+    if (!g_video_found) {
+        RECT v;
+        GetWindowRect(video, &v);
+        log_line("Video: window %ld,%ld %ldx%ld, backdrop %ld,%ld %ldx%ld",
+                 v.left, v.top, v.right - v.left, v.bottom - v.top,
+                 r.left, r.top, r.right - r.left, r.bottom - r.top);
+        g_video_found = 1;
+    }
+}
+
+void __cdecl backdrop_hide(void)
+{
+    if (g_backdrop) DestroyWindow(g_backdrop);
+    g_backdrop = NULL;
+}
+
 /* ------------------------------------------------------------------ */
 /* Fixes that need exact register/stack handling: naked asm stubs      */
 /* (game addresses are absolute: Creed.exe has no relocations and      */
@@ -393,6 +502,38 @@ __attribute__((naked)) void stub_intro(void)
     );
 }
 
+/* Video player, three places: after the switch to windowed mode, in the wait
+ * loop (ebx = timeGetTime), and once the DirectShow objects are released. */
+__attribute__((naked)) void stub_video_start(void)
+{
+    __asm__(
+        "call _backdrop_show\n"
+        "mov edi, dword ptr [esp+0x24]\n"      /* replaced instructions */
+        "mov ebx, dword ptr ds:0x4f9404\n"
+        JMPABS(0x40b7d0)
+    );
+}
+__attribute__((naked)) void stub_video_wait(void)
+{
+    __asm__(
+        "call _backdrop_tick\n"
+        "call ebx\n"                           /* replaced instructions */
+        "cmp esi, eax\n"
+        "jae 1f\n"
+        JMPABS(0x40b926)
+        "1:\n"
+        JMPABS(0x40b959)
+    );
+}
+__attribute__((naked)) void stub_video_end(void)
+{
+    __asm__(
+        "call _backdrop_hide\n"
+        "mov eax, dword ptr ds:0x4f6a08\n"     /* replaced instruction */
+        JMPABS(0x40b9b0)
+    );
+}
+
 /* 0x0043C840: open the launcher dialog with our dialog procedure
  * (was: push 0x43CAB0, which launcher_dlgproc calls). */
 __attribute__((naked)) void stub_launcher(void)
@@ -439,6 +580,10 @@ static PATCH patches[] = {
     { 0x405CF0, "81ec0c0200", 5, stub_cd, NULL, "hybrid No-CD (cd1\\ / cd2\\ folders)" },
     { 0x408367, "a190cd4b00c70574534f000100000085c07544", 19, stub_intro, NULL,
       "startup intro follows the 'Intro Videos' option" },
+    { 0x40B7C6, "8b7c24248b1d04944f00", 10, stub_video_start, NULL,
+      "videos: black backdrop over the desktop (start)" },
+    { 0x40B920, "ffd33bf07333", 6, stub_video_wait, NULL, "videos: black backdrop (playing)" },
+    { 0x40B9AB, "a1086a4f00", 5, stub_video_end, NULL, "videos: black backdrop (end)" },
     { 0x425670, "a1ec6e4f0081ecec000000", 11, stub_clip, NULL,
       "clip dirty rectangles to the screen (gameplay crash, edge trails)" },
     /* jne -> jmp: the first scene load of a session also updated dead actors */
