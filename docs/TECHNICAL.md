@@ -125,6 +125,14 @@ Single Player starts at `0x00408320`; for single player it checks disc 1 and pla
 
 **Fix:** `0x00408367` (19 bytes) → `jmp` INTRO cave: set `[0x4F5374] = 1` (replaced instruction), skip to `0x004083BE` if multiplayer (`[0x4BCD90] != 0`, as before) or if `[0x4F5258] == 0`, else continue at `0x0040837A`. The checkbox text is changed to "Intro Videos " (same UTF-16 length, so the dialog template keeps its size).
 
+## 5c. Uncensored speech and cheat keys (v2.0)
+
+Both are applied by `apply_options` in the DLL, called from the `0x0043C7D1` hook, i.e. after the game's own registry read. Settings come from `creedfix.ini`.
+
+**Speech.** `0x00431290` builds the file name `data\sfx\d%02d_%03d_%01d%01d.sfx`; the last digit is 1 for the uncensored recording (124 lines have one) and 0 otherwise. It tries the `1` file only while the *Parent Lock* is open: `[0x4F5384]` (`LockCode`) equals the sum of the first three characters of the password at `0x4F5388`. At start-up the game reads `Password`, but passes the *value* of `[0x4F5384]` (0) instead of its address as the buffer for `LockCode` (`0x0043C767`), so the saved code is never loaded. With a password in the registry the game therefore always starts censored; with no registry key the password is empty, 0 = 0, and it starts uncensored. The patch sets the code to the password sum, or to −1 for `UncensoredSpeech=0`.
+
+**Cheat keys.** If the value `Insomnia Entertainment` exists under `HKEY_CLASSES_ROOT\The Creed`, `[0x4F536C]` is set to 1 (`0x0043C5EF`) and the main loop calls the key handler `0x004055F0` (`0x00408580`). `CheatKeys=1` sets the same flag; the registry value still works. A second value, `Insomnia Presents` (`[0x4F5370]`), only swaps the player model and textures (`data/special.*`) and is not used by the patch.
+
 ## 6. Graphics wrapper settings (dgVoodoo2 2.87.6)
 
 Findings from testing on Windows 11 (Intel iGPU):

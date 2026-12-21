@@ -133,6 +133,31 @@ void __cdecl music_volume(DWORD vol)
     aux(0, vol | (vol << 16));
 }
 
+/* Options from creedfix.ini (game folder); a missing file or key means the
+ * default. Called from stub_reg, after the game has read its registry key. */
+void __cdecl apply_options(void)
+{
+    char ini[MAX_PATH + 16];
+    snprintf(ini, sizeof ini, "%screedfix.ini", g_game_dir);
+
+    /* Parent Lock. The speech is uncensored while the lock code [0x4F5384] is
+     * the sum of the first three password characters (0x4F5388). The game never
+     * loads the saved code back, so with a password in the registry (written by
+     * the original installer) every start was censored. */
+    const signed char *pw = (const signed char *)0x4F5388;
+    int uncensored = GetPrivateProfileIntA("Options", "UncensoredSpeech", 1, ini) != 0;
+    *(volatile int *)0x4F5384 = uncensored ? pw[0] + pw[1] + pw[2] : -1;
+
+    /* Developer cheat keys F4-F12: same flag as the registry value "Insomnia
+     * Entertainment". Only ever switched on, so the registry still works. */
+    if (GetPrivateProfileIntA("Options", "CheatKeys", 0, ini) != 0)
+        *(volatile DWORD *)0x4F536C = 1;
+
+    log_line("Options: speech %s, cheat keys %s",
+             uncensored ? "uncensored" : "censored",
+             *(volatile DWORD *)0x4F536C ? "on" : "off");
+}
+
 /* ------------------------------------------------------------------ */
 /* Fixes that need exact register/stack handling: naked asm stubs      */
 /* (game addresses are absolute: Creed.exe has no relocations and      */
@@ -189,12 +214,14 @@ __attribute__((naked)) void stub_clip(void)
 }
 
 /* 0x0043C7D1, after the registry read: behave as if the Hardware Accelerated
- * data (Scene16) and a full install were registered. */
+ * data (Scene16) and a full install were registered, then apply creedfix.ini.
+ * (eax, ecx and edx are free here; the C call preserves the rest.) */
 __attribute__((naked)) void stub_reg(void)
 {
     __asm__(
         "mov dword ptr ds:0x4f7234, 1\n"
         "mov byte ptr ds:0x4f5368, 1\n"
+        "call _apply_options\n"
         "mov ecx, dword ptr [esp+0x24]\n"      /* replaced instructions */
         "push 0x80\n"
         JMPABS(0x43c7da)
@@ -302,7 +329,7 @@ static PATCH patches[] = {
     { 0x431BB0, "81ec78010000", 6, stub_volume, NULL, "music volume -> ogg-winmm auxSetVolume" },
     { 0x43C3FA, "83fe107724", 5, stub_wndproc, NULL, "window procedure: track WM_ACTIVATEAPP" },
     { 0x43C7D1, "8b4c24246880000000", 9, stub_reg, NULL,
-      "no registry needed (Hardware Accelerated, full install)" },
+      "no registry needed (Hardware Accelerated, full install); creedfix.ini options" },
 };
 
 static int hexbytes(const char *hex, BYTE *out, int max)
