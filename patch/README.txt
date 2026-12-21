@@ -174,9 +174,9 @@ the mission sequence, which can upset a normal saved game.
    Attract" option only affected the idle attract video. The option
    is now called "Intro Videos" and also skips the startup video.
 
-10. Desktop at the sides of the videos (intro and endings). The video
-    window is only as wide as the 4:3 picture. A black window now
-    covers the rest of the monitor behind it.
+10. Desktop at the sides of the videos (intro and endings). The
+    margins beside the 4:3 picture were never painted. A black window
+    now sits behind the video until the game is full screen again.
 
 
 ---------------------------------------------------------------------
@@ -272,7 +272,7 @@ VA          Change (in memory)
             and not in multiplayer
 0x0040B7C6  video player (0x0040B7A0): black window behind the video,
 0x0040B920  created at the start, kept in place in the wait loop and
-0x0040B9AB  destroyed at the end
+0x0040BA2C  destroyed once the game is full screen again
 0x00425670  clip every dirty rect (0x4B689C) to 640x480 in place
 0x004299D4  jne -> jmp: the first scene load skips dead actors
             (corpses exploded when a save was loaded)
