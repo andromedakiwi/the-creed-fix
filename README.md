@@ -31,6 +31,25 @@ The ambient soundtrack is CD 1 audio tracks 2–19. Rip them with [fre:ac](https
 ### Optional: skip the intro video
 In the launcher's **Configuration**, untick **Intro Videos** (formerly *Intro Attract*) to go straight to the game menu. Ticked, the original intro and the idle "attract" video play as before.
 
+### Uncensored speech (on by default)
+The game ships two recordings of its strong-language lines, and the patch starts with the original, uncensored ones. For the censored version set `UncensoredSpeech=0` in `creedfix.ini`. The *Parent Lock* button in Configuration still works, but only until you close the game.
+
+### Optional: cheat keys
+The developers left a debug mode in the game. It is off by default. To turn it on, open the launcher's **Configuration**, tick **Cheat Keys (F4-F12)** and press OK.
+
+| Key | Action |
+|---|---|
+| F4 | Show the list of cheat keys |
+| F5 | Weapons |
+| F6 | Invincibility on/off |
+| F7 / F8 | Previous / next mission thread |
+| F9 | Character information on/off |
+| F10 | **Fail** the current mission |
+| F11 | **Complete** the current mission |
+| F12 | Location and scene information on/off |
+
+Save first: F10 and F11 act at once, without asking, and F7/F8 change the mission sequence, which can upset a normal saved game.
+
 ---
 
 ## What it fixes
@@ -47,6 +66,7 @@ In the launcher's **Configuration**, untick **Intro Videos** (formerly *Intro At
 | No music without the CD | CD-Audio via MCI | ogg-winmm |
 | Music volume slider does nothing | Volume set through the sound card's analogue *CD-audio mixer line*, which modern PCs don't have | Slider routed to ogg-winmm's volume (`auxSetVolume`) |
 | Intro video can't be skipped | Startup video always played; the *Intro Attract* option only affected the idle attract video | The option (now *Intro Videos*) also skips the startup video |
+| Speech censored at every start (original installs) | The *Parent Lock* code is saved to the registry but never loaded back | Unlocked at start-up unless `creedfix.ini` says otherwise |
 | Graphics on modern GPUs | DirectDraw 6 + Direct3D HAL, 16-bit | dgVoodoo2 2.87.6 with a tested config |
 
 All the details – addresses, disassembly and how each bug was found – are in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
@@ -69,6 +89,7 @@ Open an [issue](../../issues/new/choose) with your Windows version, GPU and what
 src/creedfix/     the fixes: dinput.dll proxy (C + inline asm, MinGW), MIT
 patch/            release content, ready to extract into the game folder
   dinput.dll        built from src/creedfix by the release workflow
+  creedfix.ini      options: uncensored speech, cheat keys
   DDraw.dll, D3DImm.dll, dgVoodoo.conf   dgVoodoo2 2.87.6 + config
   winmm.dll, winmm.ini                   ogg-winmm (CD music)
   Extras/           CopyCDs.bat (No-CD), EnableCrashDumps.bat
@@ -80,6 +101,7 @@ Build `dinput.dll` yourself: `make -C src/creedfix` with `i686-w64-mingw32-gcc`.
 
 ## Credits & licenses
 
+- Thanks to **RudiRealms** for reporting the debug mode and the uncensored speech ([#1](../../issues/1)).
 - Patch (`src/creedfix`), tools and docs: **Andromeda Kiwi + Claude** – [MIT](LICENSE).
 - [dgVoodoo2](https://dege.freeweb.hu/) 2.87.6 by Dege – freeware, included unmodified.
 - [ogg-winmm](https://github.com/ayuanx/ogg-winmm) by ayuanx – GPL-2.0, built unmodified from source (see `patch/Licenses/`).

@@ -10,7 +10,7 @@ Patch v1.0–v1.5 wrote every change into `Creed.exe` (code caves in the zero pa
 
 Since v2.0 the original `Creed.exe` is untouched. `Creed.exe` imports `DINPUT.dll` (only `DirectInputCreateA`), and Windows loads a `dinput.dll` from the application folder before the system one. `src/creedfix/creedfix.c` builds such a proxy:
 
-- **DllMain** checks the main module: base `0x00400000` (the exe has no relocations), PE `TimeDateStamp` `0x3692CA5C`, and the original bytes at all ten patch sites. Only if everything matches are the sites patched – all or nothing – with `VirtualProtect` + `FlushInstructionCache`. Each change is logged to `creedfix.log`; a v1.x executable is detected and reported with a message box on the first `DirectInputCreateA`.
+- **DllMain** checks the main module: base `0x00400000` (the exe has no relocations), PE `TimeDateStamp` `0x3692CA5C`, and the original bytes at every patch site. Only if everything matches are the sites patched – all or nothing – with `VirtualProtect` + `FlushInstructionCache`. Each change is logged to `creedfix.log`; a v1.x executable is detected and reported with a message box on the first `DirectInputCreateA`.
 - **Hooks** are 5-byte `jmp` to functions in the DLL (rel32 computed at runtime, so the DLL can load anywhere). Stubs that must preserve the game's registers are `naked` functions with inline assembly and return to the game with `push addr / ret`; the CD search and music volume are plain C (`cd_find`, `music_volume`), the CD search falling back to the original code through a trampoline (`sub esp, 0x20C` + continue at `0x00405CF6`).
 - **Data** that v1.x kept in spare file space now lives in the DLL (e.g. the WM_ACTIVATEAPP flag `g_inactive`, previously `0x004F8F00`). The No-CD root is now the absolute `<game folder>\cd1\` / `cd2\`.
 - The **Configuration label** is renamed by patching the in-memory resource (same UTF-16 length).
@@ -124,6 +124,18 @@ ret
 Single Player starts at `0x00408320`; for single player it checks disc 1 and plays `"%sData\data.v00"` with the DirectShow player at `0x0040B7A0` (FlipToGDISurface, normal cooperative level, RenderFile, wait for end or key). It always played. The Configuration dialog (resource 331) already had an **Intro Attract** checkbox (id 1067) stored in `[0x4F5258]` – the last dword of the `Config.dat` block (`0x4F50B8`, `0x1A4` bytes) – but it only enabled the attract video after 30 s idle in the menu (`0x0040BEBD`).
 
 **Fix:** `0x00408367` (19 bytes) → `jmp` INTRO cave: set `[0x4F5374] = 1` (replaced instruction), skip to `0x004083BE` if multiplayer (`[0x4BCD90] != 0`, as before) or if `[0x4F5258] == 0`, else continue at `0x0040837A`. The checkbox text is changed to "Intro Videos " (same UTF-16 length, so the dialog template keeps its size).
+
+## 5c. Uncensored speech and cheat keys (v2.0)
+
+Both are applied by `apply_options` in the DLL, called from the `0x0043C7D1` hook, i.e. after the game's own registry read. Settings come from `creedfix.ini`.
+
+**Speech.** `0x00431290` builds the file name `data\sfx\d%02d_%03d_%01d%01d.sfx`; the last digit is 1 for the uncensored recording (124 lines have one) and 0 otherwise. It tries the `1` file only while the *Parent Lock* is open: `[0x4F5384]` (`LockCode`) equals the sum of the first three characters of the password at `0x4F5388`. At start-up the game reads `Password`, but passes the *value* of `[0x4F5384]` (0) instead of its address as the buffer for `LockCode` (`0x0043C767`), so the saved code is never loaded. With a password in the registry the game therefore always starts censored; with no registry key the password is empty, 0 = 0, and it starts uncensored. The patch sets the code to the password sum, or to −1 for `UncensoredSpeech=0`.
+
+**Cheat keys.** If the value `Insomnia Entertainment` exists under `HKEY_CLASSES_ROOT\The Creed`, `[0x4F536C]` is set to 1 (`0x0043C5EF`) and the main loop calls the key handler `0x004055F0` (`0x00408580`). The patch adds a *Cheat Keys* checkbox to the Configuration dialog (template 331): the `push 0x43CE90` at `0x0043CAFB` now passes `config_dlgproc`, which calls the original dialog procedure, adds a row on `WM_INITDIALOG` and on OK sets the flag and saves `CheatKeys` to `creedfix.ini`. Until that key exists the registry value decides; afterwards the ini does. A second value, `Insomnia Presents` (`[0x4F5370]`), only swaps the player model and textures (`data/special.*`) and is not used by the patch.
+
+## 5d. Launcher logo and display scaling (v2.0)
+
+The launcher (template 311) is laid out in dialog units, which grow with the DPI, but its logo is an `SS_BITMAP` static that always takes the bitmap's 378×113 pixels. When the process sees a DPI above 96 the logo is left small in the top-left corner. The `push 0x43CAB0` at `0x0043C840` now passes `launcher_dlgproc`, which stretches the bitmap to the template's 256×73 dialog units after `WM_INITDIALOG`. At 100% the size already matches and nothing is changed.
 
 ## 6. Graphics wrapper settings (dgVoodoo2 2.87.6)
 

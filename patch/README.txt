@@ -87,6 +87,44 @@ the original.
 
 
 ---------------------------------------------------------------------
+ SPEECH: UNCENSORED BY DEFAULT
+---------------------------------------------------------------------
+
+The game contains two recordings of its strong-language lines. The
+patch now starts with the original, uncensored ones. For the censored
+version open creedfix.ini in the game folder with Notepad and set
+
+   UncensoredSpeech=0
+
+The "Parent Lock" button in Configuration still works, but only until
+you close the game.
+
+
+---------------------------------------------------------------------
+ OPTIONAL: CHEAT KEYS
+---------------------------------------------------------------------
+
+The developers left a debug mode in the game. It is off by default.
+To turn it on, open Configuration in the launcher, tick "Cheat Keys
+(F4-F12)" and press OK. The choice is remembered.
+
+Then, while playing:
+
+   F4   show the list of cheat keys
+   F5   weapons
+   F6   invincibility on/off
+   F7   previous mission thread
+   F8   next mission thread
+   F9   character information on/off
+   F10  FAIL the current mission
+   F11  COMPLETE the current mission
+   F12  location and scene information on/off
+
+Save first: F10 and F11 act at once, without asking, and F7/F8 change
+the mission sequence, which can upset a normal saved game.
+
+
+---------------------------------------------------------------------
  WHAT IT FIXES
 ---------------------------------------------------------------------
 
@@ -170,7 +208,7 @@ the original.
 ---------------------------------------------------------------------
 
 Delete dinput.dll, DDraw.dll, D3DImm.dll, dgVoodoo.conf, winmm.dll,
-winmm.ini and creedfix.log (and the cd1, cd2 and Music folders if you
+winmm.ini, creedfix.ini and creedfix.log (and the cd1, cd2 and Music folders if you
 created them). Creed.exe was never modified.
 
 
@@ -195,6 +233,9 @@ v2.0  Creed.exe is no longer modified: the same fixes are applied in
       memory by dinput.dll (open source, src/creedfix), which checks
       the executable first and logs to creedfix.log. No-CD folders
       are found next to Creed.exe regardless of the working folder.
+      Uncensored speech by default (creedfix.ini) and optional cheat
+      keys (checkbox in Configuration). Thanks to RudiRealms.
+      Launcher logo no longer off centre with Windows scaling.
 v1.5  Music volume slider works (with ogg-winmm); "Intro Videos"
       option in Configuration skips the startup video.
 v1.4  No more cursor/character trails at the screen edges; cursor no
@@ -232,7 +273,13 @@ VA          Change (in memory)
 0x0042A254  ...left when active again; mouse delta flushed
             (GetDeviceState), then the original restore/reload
 0x0043C3FA  window procedure records WM_ACTIVATEAPP
-0x0043C7D1  after the registry read: [0x4F7234]=1, [0x4F5368]=1
+0x0043C7D1  after the registry read: [0x4F7234]=1, [0x4F5368]=1;
+            creedfix.ini: UncensoredSpeech sets the Parent Lock code
+            [0x4F5384], CheatKeys sets [0x4F536C]
+0x0043C840  launcher dialog procedure wrapped: logo stretched to its
+            frame when Windows display scaling is above 100%
+0x0043CAFB  Configuration dialog procedure wrapped: adds the "Cheat
+            Keys" checkbox, saved to creedfix.ini on OK
 0x00431BB0  music volume -> winmm auxSetVolume (ogg-winmm)
 (resource)  Configuration checkbox "Intro Attract" -> "Intro Videos"
 
