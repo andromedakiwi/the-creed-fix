@@ -88,6 +88,21 @@ Both the colour restore and the depth copy then work on valid rectangles; empty 
 
 The code caves live in the zero padding at the end of `.text`; its `VirtualSize` is raised from `0x872C6` to `0x87400` (PE header, file offset `0x180`) so the padding is mapped.
 
+## 3b. Corpses exploding when a save is loaded (original bug)
+
+**Symptom:** *Retrieval* right after starting the game: an explosion and the player's death scream, or a crash while the faction status screen is still showing. Choosing *Last saved* afterwards loads the same file without trouble.
+
+**Cause:** when a scene is entered, `0x00428BF0` updates every actor once (`0x00440720`). The loop has two versions, chosen at `0x004299CD` by the byte `[0x48C8F0]`:
+
+- `0xFF`, its initial value, so only the first scene of the session: all actors, dead ones included (`0x004299D6`);
+- anything else: only actors whose class (`+0x19C`) is not 0 (`0x004299F6`).
+
+A dead actor has class 0. The table at `0x004B5CE0` (30 bytes per class) gives class 0 the same kind as vehicles, so a corpse whose damage (`+0x11C`) is above 1.0 is handled at `0x004414CA` as a vehicle that has just been destroyed: it explodes and hurts everything around it. A corpse that does not explode runs its AI instead, and with no vehicle (`+0xC9` = `0xFF`) `0x00449398` reads outside the vehicle table and can crash.
+
+**Evidence:** a save with the player at 0.965 damage and two corpses within 5 units went to 1.635 (dead) on the first load, from two blasts owned by those corpses (`0x0041A5F1`), and stayed at 0.965 on *Last saved*.
+
+**Fix:** `0x004299D4` `jne` → `jmp`, so the first load uses the second loop like every later one. The save itself is fine and needs no change.
+
 ## 4. No-CD
 
 **CD check:** `0x00405CF0` enumerates drives (`GetLogicalDriveStringsA`, `GetDriveTypeA == DRIVE_CDROM`, `GetVolumeInformationA`) and accepts `CREED_MAIN` when `[0x4F5368] == 1` or `CREED_DATA` when it is 2; the root is stored in `0x004F5268`. Wrappers at `0x00405B70` / `0x00428C8C` show *"Please insert the CD"* (Retry/Cancel). The root is only used as `"%sData\data.v00"` (`0x00408388`, `0x0040BEF7`, `0x0040E9FE`; disc 2 code swaps the extension to `.v01-.v03`). No copy protection is involved.

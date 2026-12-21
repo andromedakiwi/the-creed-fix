@@ -269,6 +269,8 @@ VA          Change (in memory)
 0x00408367  startup video only if "Intro Videos" ([0x4F5258]) is on
             and not in multiplayer
 0x00425670  clip every dirty rect (0x4B689C) to 640x480 in place
+0x004299D4  jne -> jmp: the first scene load skips dead actors
+            (corpses exploded when a save was loaded)
 0x0042A205  focus pause entered while the app is inactive
 0x0042A254  ...left when active again; mouse delta flushed
             (GetDeviceState), then the original restore/reload

@@ -441,6 +441,9 @@ static PATCH patches[] = {
       "startup intro follows the 'Intro Videos' option" },
     { 0x425670, "a1ec6e4f0081ecec000000", 11, stub_clip, NULL,
       "clip dirty rectangles to the screen (gameplay crash, edge trails)" },
+    /* jne -> jmp: the first scene load of a session also updated dead actors */
+    { 0x4299CD, "803df0c84800ff7520", 9, NULL, "803df0c84800ffeb20",
+      "first scene load skips dead actors (exploding corpses, crash on Retrieval)" },
     { 0x42A205, "a1086a4f00508b10ff526885c00f8488000000", 19, stub_pause_enter, NULL,
       "focus-loss pause driven by WM_ACTIVATEAPP (enter)" },
     { 0x42A254, "a1086a4f00508b08ff516885c075bb", 15, stub_pause_leave, NULL,
