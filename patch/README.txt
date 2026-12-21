@@ -174,6 +174,13 @@ the mission sequence, which can upset a normal saved game.
    Attract" option only affected the idle attract video. The option
    is now called "Intro Videos" and also skips the startup video.
 
+10. Freeze in the Order mission "Assassinate Government Official"
+   when you open fire (original 1999 bug). When characters looked for
+   an escape route, the path finder rounded distances down, could
+   build a path that goes round in circles and followed it forever.
+   Distances now keep their decimals. Only a few starting points
+   on the map trigger it, most of them by that mission's crowd.
+
 
 ---------------------------------------------------------------------
  KNOWN ISSUES

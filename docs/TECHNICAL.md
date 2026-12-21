@@ -103,6 +103,39 @@ A dead actor has class 0. The table at `0x004B5CE0` (30 bytes per class) gives c
 
 **Fix:** `0x004299D4` `jne` → `jmp`, so the first load uses the second loop like every later one. The save itself is fine and needs no change.
 
+## 3c. Freeze on *Assassinate Government Official* (original bug)
+
+**Symptom:** in the Order mission *Assassinate Government Official* (index 162 in `Scene.mis`, thread 23) the game stops responding as soon as shooting starts. RudiRealms reported it in issue #1.
+
+**Evidence:** reproduced in Wine by loading the mission directly and opening fire next to the crowd. The main thread never leaves the loop at `0x00415DEA`, which counts the steps of a finished path by following each node's parent pointer (`+0x10`). The path of a fleeing civilian contained two nodes that were each other's parent:
+
+```
+node 730 (-42.75, -78.85)  g = 4711.0  parent = 731
+node 731 (-43.25, -78.25)  g = 4711.0  parent = 730
+```
+
+**Cause:** the path finder (`0x00415C00`, A* in `0x00415FB0`-`0x00416958`) uses the squared distance between waypoints as step cost (`0x00416300`), but cuts the accumulated cost to a whole number with `_ftol` (`0x00480800`) when it opens a node (`0x004164F0`) and when it passes a shorter route on to its neighbours (`0x004167AE`). A step that costs less than 1 can therefore be free, or even lower the total, so a node can be given one of its own descendants as parent. Of the 991 pedestrian waypoints, 730 and 731 are the only linked pair that close (cost 0.61).
+
+**Fix:** the cost stays a `float`. The two `_ftol` calls become `fstp` into the same register or stack slot, and the four `fild qword` that read the value back become `fld dword`. The instructions have the same sizes, so nothing moves.
+
+| Address | Original | Patched |
+|---|---|---|
+| `0x004164F0` | `call _ftol; push esi; mov ebp, eax` | `push ecx; fstp dword [esp]; pop ebp; push esi; nop; nop` |
+| `0x00416532`, `0x0041659A`, `0x004165EA` | `fild qword [esp+x]` | `fld dword [esp+x]` |
+| `0x004167AE` | `call _ftol; mov [esp+0x10], eax` | `fstp dword [esp+0x10]` + 5 `nop` |
+| `0x004167E9` | `fild qword [esp+0x18]` | `fld dword [esp+0x18]` |
+
+**Check, all routes:** the game's own path finder code was run outside the game, before and after the patch, for all 982,081 pairs of pedestrian waypoints:
+
+| | Circular paths | Missing paths |
+|---|---|---|
+| Original | 295 | 0 |
+| Patched | 0 | 0 |
+
+The 295 circular paths come from only 5 start waypoints, at (146, 121), (161.5, 136.5), (151.5, 129.5), (141.5, 119.8) and (117.5, 89.5), each with the same number of goals (59). The first four are in or next to the square where this mission's crowd stands, which explains why the freeze shows up here. Other missions have more characters (up to 100, against 60), so the number of characters is not the cause.
+
+**Check, in the game (Wine):** the mission was loaded directly (not through the campaign) with an invincible player. Without the patch the game froze in both runs, about a second after the first shots. With it, three runs of 40 seconds went on normally with some 30 characters killed; in one of them the target himself was shot dead.
+
 ## 4. No-CD
 
 **CD check:** `0x00405CF0` enumerates drives (`GetLogicalDriveStringsA`, `GetDriveTypeA == DRIVE_CDROM`, `GetVolumeInformationA`) and accepts `CREED_MAIN` when `[0x4F5368] == 1` or `CREED_DATA` when it is 2; the root is stored in `0x004F5268`. Wrappers at `0x00405B70` / `0x00428C8C` show *"Please insert the CD"* (Retry/Cancel). The root is only used as `"%sData\data.v00"` (`0x00408388`, `0x0040BEF7`, `0x0040E9FE`; disc 2 code swaps the extension to `.v01-.v03`). No copy protection is involved.
