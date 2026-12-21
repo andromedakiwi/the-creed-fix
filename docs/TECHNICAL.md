@@ -133,6 +133,10 @@ Both are applied by `apply_options` in the DLL, called from the `0x0043C7D1` hoo
 
 **Cheat keys.** If the value `Insomnia Entertainment` exists under `HKEY_CLASSES_ROOT\The Creed`, `[0x4F536C]` is set to 1 (`0x0043C5EF`) and the main loop calls the key handler `0x004055F0` (`0x00408580`). The patch adds a *Cheat Keys* checkbox to the Configuration dialog (template 331): the `push 0x43CE90` at `0x0043CAFB` now passes `config_dlgproc`, which calls the original dialog procedure, adds a row on `WM_INITDIALOG` and on OK sets the flag and saves `CheatKeys` to `creedfix.ini`. Until that key exists the registry value decides; afterwards the ini does. A second value, `Insomnia Presents` (`[0x4F5370]`), only swaps the player model and textures (`data/special.*`) and is not used by the patch.
 
+## 5d. Launcher logo and display scaling (v2.0)
+
+The launcher (template 311) is laid out in dialog units, which grow with the DPI, but its logo is an `SS_BITMAP` static that always takes the bitmap's 378×113 pixels. When the process sees a DPI above 96 the logo is left small in the top-left corner. The `push 0x43CAB0` at `0x0043C840` now passes `launcher_dlgproc`, which stretches the bitmap to the template's 256×73 dialog units after `WM_INITDIALOG`. At 100% the size already matches and nothing is changed.
+
 ## 6. Graphics wrapper settings (dgVoodoo2 2.87.6)
 
 Findings from testing on Windows 11 (Intel iGPU):

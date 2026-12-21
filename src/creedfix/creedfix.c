@@ -165,6 +165,57 @@ void __cdecl apply_options(void)
              CHEAT_KEYS ? "on" : "off");
 }
 
+/* Launcher dialog (template 311). Its controls grow with the Windows display
+ * scale but the logo is a fixed-size bitmap, so above 100% it ended up small
+ * and off centre. Stretch it to the area the template gives it (at 100% that
+ * is exactly the bitmap's size and nothing changes). */
+static void fit_logo(HWND dlg)
+{
+    HWND logo = NULL;
+    while ((logo = FindWindowExA(dlg, logo, "Static", NULL)) != NULL)
+        if ((GetWindowLongA(logo, GWL_STYLE) & SS_TYPEMASK) == SS_BITMAP) break;
+    if (!logo) return;
+
+    HBITMAP old = (HBITMAP)SendMessageA(logo, STM_GETIMAGE, IMAGE_BITMAP, 0);
+    BITMAP bm;
+    if (!old || !GetObjectA(old, sizeof bm, &bm)) return;
+
+    RECT area = { 5, 5, 256, 73 }, win, client;     /* x, y, width, height */
+    MapDialogRect(dlg, &area);
+    GetWindowRect(logo, &win);
+    GetClientRect(logo, &client);
+    int w = area.right  - (win.right - win.left - client.right);    /* minus the border */
+    int h = area.bottom - (win.bottom - win.top - client.bottom);
+    if (w <= 0 || h <= 0 || (w == bm.bmWidth && h == bm.bmHeight)) return;
+
+    HDC screen = GetDC(NULL), src = CreateCompatibleDC(screen), dst = CreateCompatibleDC(screen);
+    HBITMAP fit = CreateCompatibleBitmap(screen, w, h);
+    if (src && dst && fit) {
+        HGDIOBJ s = SelectObject(src, old), d = SelectObject(dst, fit);
+        SetStretchBltMode(dst, HALFTONE);
+        SetBrushOrgEx(dst, 0, 0, NULL);
+        BOOL ok = StretchBlt(dst, 0, 0, w, h, src, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+        SelectObject(src, s);
+        SelectObject(dst, d);
+        if (ok) {
+            SendMessageA(logo, STM_SETIMAGE, IMAGE_BITMAP, (LPARAM)fit);
+            log_line("Launcher: logo %ldx%ld -> %dx%d", bm.bmWidth, bm.bmHeight, w, h);
+            fit = NULL;     /* in use by the control until the process ends */
+        }
+    }
+    if (fit) DeleteObject(fit);
+    if (src) DeleteDC(src);
+    if (dst) DeleteDC(dst);
+    ReleaseDC(NULL, screen);
+}
+
+INT_PTR CALLBACK launcher_dlgproc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
+{
+    INT_PTR r = ((DLGPROC)0x43CAB0)(dlg, msg, wp, lp);
+    if (msg == WM_INITDIALOG) fit_logo(dlg);
+    return r;
+}
+
 /* Configuration dialog (template 331): adds a "Cheat Keys" checkbox in a new
  * row at the bottom. OK saves it to creedfix.ini; Cancel leaves it alone. */
 #define IDC_CHEATS 1200      /* not used by the game's dialog */
@@ -342,6 +393,16 @@ __attribute__((naked)) void stub_intro(void)
     );
 }
 
+/* 0x0043C840: open the launcher dialog with our dialog procedure
+ * (was: push 0x43CAB0, which launcher_dlgproc calls). */
+__attribute__((naked)) void stub_launcher(void)
+{
+    __asm__(
+        "push offset _launcher_dlgproc@16\n"
+        JMPABS(0x43c845)
+    );
+}
+
 /* 0x0043CAFB: open the Configuration dialog with our dialog procedure
  * (was: push 0x43CE90, which config_dlgproc calls). */
 __attribute__((naked)) void stub_config(void)
@@ -386,6 +447,7 @@ static PATCH patches[] = {
       "focus-loss pause driven by WM_ACTIVATEAPP (leave, mouse flush)" },
     { 0x431BB0, "81ec78010000", 6, stub_volume, NULL, "music volume -> ogg-winmm auxSetVolume" },
     { 0x43C3FA, "83fe107724", 5, stub_wndproc, NULL, "window procedure: track WM_ACTIVATEAPP" },
+    { 0x43C840, "68b0ca4300", 5, stub_launcher, NULL, "launcher: logo follows the display scale" },
     { 0x43CAFB, "6890ce4300", 5, stub_config, NULL, "Configuration: 'Cheat Keys' checkbox" },
     { 0x43C7D1, "8b4c24246880000000", 9, stub_reg, NULL,
       "no registry needed (Hardware Accelerated, full install); creedfix.ini options" },

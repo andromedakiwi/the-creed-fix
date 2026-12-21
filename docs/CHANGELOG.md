@@ -6,6 +6,7 @@
 - No-CD folders resolved next to `Creed.exe` (absolute path), independent of the working folder.
 - Uncensored speech by default (`UncensoredSpeech` in the new `creedfix.ini`).
 - Optional developer cheat keys F4–F12 (new *Cheat Keys* checkbox in Configuration, off by default).
+- Launcher logo fills its frame when Windows display scaling is above 100% (it was small and off centre).
 - v1.x on-disk patch tools moved to `tools/legacy/`.
 
 ## v1.5 – 2026-10-26

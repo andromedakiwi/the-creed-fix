@@ -235,6 +235,7 @@ v2.0  Creed.exe is no longer modified: the same fixes are applied in
       are found next to Creed.exe regardless of the working folder.
       Uncensored speech by default (creedfix.ini) and optional cheat
       keys (checkbox in Configuration). Thanks to RudiRealms.
+      Launcher logo no longer off centre with Windows scaling.
 v1.5  Music volume slider works (with ogg-winmm); "Intro Videos"
       option in Configuration skips the startup video.
 v1.4  No more cursor/character trails at the screen edges; cursor no
@@ -275,6 +276,8 @@ VA          Change (in memory)
 0x0043C7D1  after the registry read: [0x4F7234]=1, [0x4F5368]=1;
             creedfix.ini: UncensoredSpeech sets the Parent Lock code
             [0x4F5384], CheatKeys sets [0x4F536C]
+0x0043C840  launcher dialog procedure wrapped: logo stretched to its
+            frame when Windows display scaling is above 100%
 0x0043CAFB  Configuration dialog procedure wrapped: adds the "Cheat
             Keys" checkbox, saved to creedfix.ini on OK
 0x00431BB0  music volume -> winmm auxSetVolume (ogg-winmm)
