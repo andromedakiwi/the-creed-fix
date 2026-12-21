@@ -35,7 +35,7 @@ In the launcher's **Configuration**, untick **Intro Videos** (formerly *Intro At
 The game ships two recordings of its strong-language lines, and the patch starts with the original, uncensored ones. For the censored version set `UncensoredSpeech=0` in `creedfix.ini`. The *Parent Lock* button in Configuration still works, but only until you close the game.
 
 ### Optional: cheat keys
-The developers left a debug mode in the game. It is off by default; set `CheatKeys=1` in `creedfix.ini` to turn it on.
+The developers left a debug mode in the game. It is off by default. To turn it on, open the launcher's **Configuration**, tick **Cheat Keys (F4-F12)** and press OK.
 
 | Key | Action |
 |---|---|
