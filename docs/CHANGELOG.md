@@ -5,6 +5,7 @@
 - dinput.dll is built from source by the release workflow.
 - Loading a save right after starting the game no longer makes nearby corpses explode (it could kill the player or crash the game).
 - *Assassinate Government Official* (Order) no longer freezes when the shooting starts: the path finder could build a circular path and follow it forever.
+- Videos (intro, attract, endings): the desktop no longer shows at the sides; the margins are black.
 - No-CD folders resolved next to `Creed.exe` (absolute path), independent of the working folder.
 - Uncensored speech by default (`UncensoredSpeech` in the new `creedfix.ini`).
 - Optional developer cheat keys F4–F12 (new *Cheat Keys* checkbox in Configuration, off by default).

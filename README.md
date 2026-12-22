@@ -68,6 +68,7 @@ Save first: F10 and F11 act at once, without asking, and F7/F8 change the missio
 | No music without the CD | CD-Audio via MCI | ogg-winmm |
 | Music volume slider does nothing | Volume set through the sound card's analogue *CD-audio mixer line*, which modern PCs don't have | Slider routed to ogg-winmm's volume (`auxSetVolume`) |
 | Intro video can't be skipped | Startup video always played; the *Intro Attract* option only affected the idle attract video | The option (now *Intro Videos*) also skips the startup video |
+| Desktop visible at the sides of the videos (intro, endings) | The DirectShow video window does not paint the margins beside the 4:3 picture | Black window behind it, covering the whole monitor |
 | Speech censored at every start (original installs) | The *Parent Lock* code is saved to the registry but never loaded back | Unlocked at start-up unless `creedfix.ini` says otherwise |
 | Graphics on modern GPUs | DirectDraw 6 + Direct3D HAL, 16-bit | dgVoodoo2 2.87.6 with a tested config |
 
@@ -76,7 +77,6 @@ All the details – addresses, disassembly and how each bug was found – are in
 ## Known issues
 
 - **Windows 11 Smart App Control**: v1.x shipped a modified `Creed.exe`, which SAC often blocked. v2.0 keeps the original executable; the new `dinput.dll` is not code-signed yet, so please report if SAC blocks it.
-- Intro videos play in a window (untick *Intro Videos* in Configuration to skip them); the game goes full screen after Enter/Esc.
 - Not yet tested to the end of the campaign (the game was infamous for freezing before the ending).
 - Multiplayer untested. The *Non-Accelerated* (software/Ramp) version is not supported – its 3D renders almost black on modern systems.
 - Don't run DxWnd at the same time; avoid saving from `dgVoodooCpl.exe` (see `patch/README.txt` for the settings that matter).
