@@ -624,6 +624,18 @@ static PATCH patches[] = {
     /* jne -> jmp: the first scene load of a session also updated dead actors */
     { 0x4299CD, "803df0c84800ff7520", 9, NULL, "803df0c84800ffeb20",
       "first scene load skips dead actors (exploding corpses, crash on Retrieval)" },
+    /* Path finder (A*): path costs are cut to whole numbers, so the one pair of
+     * waypoints less than 1 m apart is joined at no cost and each can become the
+     * other's parent; walking the finished path then never ends. Keep the costs
+     * as floats (same instruction sizes, no code in the DLL). */
+    { 0x4164F0, "e80ba30600568be8", 8, NULL, "51d91c245d569090",
+      "path finder: step cost kept as a float (freeze on 'Assassinate Government Official')" },
+    { 0x416532, "df6c2410", 4, NULL, "d9442410", "path finder: float cost (open node)" },
+    { 0x41659A, "df6c2410", 4, NULL, "d9442410", "path finder: float cost (closed node)" },
+    { 0x4165EA, "df6c2414", 4, NULL, "d9442414", "path finder: float cost (new node)" },
+    { 0x4167AE, "e84da0060089442410", 9, NULL, "d95c24109090909090",
+      "path finder: float cost when a shorter route is passed on" },
+    { 0x4167E9, "df6c2418", 4, NULL, "d9442418", "path finder: float cost (passed on)" },
     { 0x42A205, "a1086a4f00508b10ff526885c00f8488000000", 19, stub_pause_enter, NULL,
       "focus-loss pause driven by WM_ACTIVATEAPP (enter)" },
     { 0x42A254, "a1086a4f00508b08ff516885c075bb", 15, stub_pause_leave, NULL,

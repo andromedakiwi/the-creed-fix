@@ -178,6 +178,13 @@ the mission sequence, which can upset a normal saved game.
     margins beside the 4:3 picture were never painted. A black window
     now sits behind the video until the game is full screen again.
 
+11. Freeze in the Order mission "Assassinate Government Official"
+    when you open fire (original 1999 bug). When characters looked for
+    an escape route, the path finder rounded distances down, could
+    build a path that goes round in circles and followed it forever.
+    Distances now keep their decimals. Only a few starting points
+    on the map trigger it, most of them by that mission's crowd.
+
 
 ---------------------------------------------------------------------
  KNOWN ISSUES
