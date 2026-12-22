@@ -174,6 +174,10 @@ the mission sequence, which can upset a normal saved game.
    Attract" option only affected the idle attract video. The option
    is now called "Intro Videos" and also skips the startup video.
 
+10. Desktop at the sides of the videos (intro and endings). The
+    margins beside the 4:3 picture were never painted. A black window
+    now sits behind the video until the game is full screen again.
+
 
 ---------------------------------------------------------------------
  KNOWN ISSUES
@@ -182,9 +186,6 @@ the mission sequence, which can upset a normal saved game.
 - Windows 11 Smart App Control: v2.0 keeps the original Creed.exe, but
   the new dinput.dll is not code-signed yet. Please report if it is
   blocked ("could not verify its publisher").
-- The intro videos play in a window (desktop visible at the sides);
-  the game goes full screen as soon as you press Enter/Esc. Untick
-  "Intro Videos" in Configuration to skip them.
 - Missions have not been tested to the end yet. The game was infamous
   for freezing before the ending - reports very welcome.
 - Multiplayer (DirectPlay) untested.
@@ -236,6 +237,7 @@ v2.0  Creed.exe is no longer modified: the same fixes are applied in
       Uncensored speech by default (creedfix.ini) and optional cheat
       keys (checkbox in Configuration). Thanks to RudiRealms.
       Launcher logo no longer off centre with Windows scaling.
+      Black margins instead of the desktop beside the videos.
 v1.5  Music volume slider works (with ogg-winmm); "Intro Videos"
       option in Configuration skips the startup video.
 v1.4  No more cursor/character trails at the screen edges; cursor no
@@ -268,6 +270,9 @@ VA          Change (in memory)
             data file exists, else the original search (trampoline)
 0x00408367  startup video only if "Intro Videos" ([0x4F5258]) is on
             and not in multiplayer
+0x0040B7C6  video player (0x0040B7A0): black window behind the video,
+0x0040B920  created at the start, kept in place in the wait loop and
+0x0040BA2C  destroyed once the game is full screen again
 0x00425670  clip every dirty rect (0x4B689C) to 640x480 in place
 0x004299D4  jne -> jmp: the first scene load skips dead actors
             (corpses exploded when a save was loaded)

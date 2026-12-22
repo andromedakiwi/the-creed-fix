@@ -152,6 +152,20 @@ Both are applied by `apply_options` in the DLL, called from the `0x0043C7D1` hoo
 
 The launcher (template 311) is laid out in dialog units, which grow with the DPI, but its logo is an `SS_BITMAP` static that always takes the bitmap's 378×113 pixels. When the process sees a DPI above 96 the logo is left small in the top-left corner. The `push 0x43CAB0` at `0x0043C840` now passes `launcher_dlgproc`, which stretches the bitmap to the template's 256×73 dialog units after `WM_INITDIALOG`. At 100% the size already matches and nothing is changed.
 
+## 5e. Black margins around the videos (v2.0)
+
+**Symptom:** the desktop and the taskbar are visible at both sides of every video.
+
+**Cause:** the startup video (`0x004083A0`), the attract video (`0x0040BF0F`) and the three endings (`0x0040EA64`, `Data.v01`-`.v03`) share the player at `0x0040B7A0`. It drops DirectDraw to `DDSCL_NORMAL` and calls `IVideoWindow::put_FullScreenMode(OATRUE)`; on Windows 11 the resulting window covers the monitor (1920x1080 in the log), but the margins beside the 4:3 picture are not painted and show what is behind the window.
+
+**Fix:** a black, topmost, non-activating window over the whole monitor, directly behind the video window. It runs in its own thread, because the game processes no window messages in the player or in the menu. The player itself is unchanged.
+
+- `0x0040B7C6` (right after `SetCooperativeLevel`): `backdrop_show`.
+- `0x0040B920` (wait loop, at least every 300 ms): `backdrop_tick` finds the video window (the largest visible top-level window of the process other than the game's), keeps the backdrop just below it, and hides the backdrop while another program is in front (Alt+Tab).
+- `0x0040BA2C` (end of the player, after exclusive mode is set again and the textures are reloaded): `backdrop_end` moves the backdrop behind the game window and destroys it 2 seconds later. Destroying it before the mode change let the desktop flash before the menu.
+
+The video window and backdrop sizes are written to `creedfix.log`.
+
 ## 6. Graphics wrapper settings (dgVoodoo2 2.87.6)
 
 Findings from testing on Windows 11 (Intel iGPU):
@@ -190,4 +204,4 @@ Layout in v1.5 (built directly from the original exe by `tools/dev/build_v1.5.py
 
 - **Smart App Control** (Windows 11) blocks unsigned executables without reputation, so the patched `Creed.exe` may be blocked until it is code-signed.
 
-- **Intro videos** are played through DirectShow before the exclusive full-screen mode is set, so they appear in a window.
+- **Videos** are not scaled by dgVoodoo2: they play in a full-screen DirectShow window, with black margins (section 5e).
